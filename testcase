@@ -87,4 +87,26 @@ The source compiles cleanly, but full runtime execution still needs to be tested
 User namespace permissions, cgroup delegation and network configuration can vary by environment. 
 Use a disposable Ubuntu VM for these privileged experiments.
 
-    
+7. What I want you to understand deeply
+Don't just run the project. Trace the actual system calls.
+Function	Linux mechanism
+Container creation	clone()
+PID isolation	CLONE_NEWPID
+Network isolation	CLONE_NEWNET
+Hostname isolation	CLONE_NEWUTS
+Filesystem isolation	CLONE_NEWNS
+Root filesystem	pivot_root()
+Resource restriction	cgroups v2
+Security	capset(), prctl(), seccomp
+Application execution	execvp() 
+
+suggested learning exercise: Start with strace and observe the system calls made by your runtime.
+sudo strace -f \
+    -e trace=clone,clone3,unshare,mount,umount2,execve,wait4 \
+    ./mini-docker run \
+    --rootfs ./rootfs \
+    --name trace-demo \
+    --network none \
+    -- /bin/bash
+
+This will help you connect your C code to the Linux kernel operations that underpin container creation.
