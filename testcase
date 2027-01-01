@@ -1,0 +1,90 @@
+1.Install dependencies on Ubuntu:
+sudo apt update
+sudo apt install -y \
+    build-essential \
+    debootstrap \
+    iproute2 \
+    util-linux
+
+2.Compile:
+cd mini-docker
+make clean
+make
+
+3.Create Ubuntu root filesystem:
+sudo debootstrap \
+    --arch=amd64 \
+    noble \
+    ./rootfs \
+    http://archive.ubuntu.com/ubuntu/
+    
+    For ARM64, change amd64 to arm64.
+    
+4.Run your mini container:
+
+Test 1: Basic isolated container
+sudo ./mini-docker run \
+    --rootfs ./rootfs \
+    --name container1 \
+    --hostname mini-box \
+    --network none \
+    -- /bin/bash
+    
+Test 2: Container with resource restrictions
+sudo ./mini-docker run \
+    --rootfs ./rootfs \
+    --name container2 \
+    --network none \
+    --memory 512M \
+    --cpus 1 \
+    --pids 128 \
+    -- /bin/bash
+
+
+Test 3: Container with virtual networking
+sudo ./mini-docker run \
+    --rootfs ./rootfs \
+    --name container3 \
+    --network bridge \
+    -- /bin/bash
+
+Bridge mode creates a host bridge and veth pair. It does not automatically configure internet NAT or DNS.
+
+5. Verify isolation
+Inside the container:
+hostname
+echo $$
+ps -ef
+ip addr
+cat /proc/1/status
+
+From another Ubuntu terminal, inspect:
+ps aux | grep mini-docker
+ip link show
+ip addr show mdbr0
+sudo cat /sys/fs/cgroup/mini-docker/*/memory.max
+Resource-limit inspection applies when you start the container with cgroup limits.
+
+6. Implementation status
+Feature	                 Implementation
+PID namespace	           Implemented
+UTS namespace	           Implemented
+Mount namespace	         Implemented
+IPC namespace	           Implemented
+Network namespace	       Implemented
+User namespace	         Implemented
+pivot_root	             Implemented
+veth and bridge	         Implemented
+cgroups v2	             Implemented
+Capability reduction	   Implemented
+Seccomp filter	         Implemented
+Signal handling	           Basic
+External network NAT	     Not implemented
+Docker-image management	   Not implemented
+Production-grade security	 Not implemented
+
+The source compiles cleanly, but full runtime execution still needs to be tested on your Ubuntu host. 
+User namespace permissions, cgroup delegation and network configuration can vary by environment. 
+Use a disposable Ubuntu VM for these privileged experiments.
+
+    
